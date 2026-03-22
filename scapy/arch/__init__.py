@@ -25,8 +25,6 @@ from scapy.interfaces import (
 )
 from scapy.pton_ntop import inet_pton, inet_ntop
 
-from scapy.libs.extcap import load_extcap
-
 # Typing imports
 from typing import (
     List,
@@ -35,6 +33,12 @@ from typing import (
     Union,
     TYPE_CHECKING,
 )
+
+# Defer ctypes import to avoid importing it on unsupported platforms.
+def load_extcap() -> None:
+    from scapy.libs.extcap import load_extcap as _load_extcap
+
+    _load_extcap()
 
 if TYPE_CHECKING:
     from scapy.interfaces import NetworkInterface

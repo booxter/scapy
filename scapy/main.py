@@ -465,14 +465,64 @@ def _scapy_prestart_builtins():
     }
 
 
+def _ctypes_available() -> bool:
+    try:
+        import ctypes  # noqa: F401
+    except Exception:
+        return False
+    return True
+
+
+def _load_module_builtins(modname: str) -> Dict[str, Any]:
+    return {
+        k: v
+        for k, v in importlib.import_module(modname, "scapy").__dict__.copy().items()
+        if _validate_local(k)
+    }
+
+
+_DEGRADED_BUILTIN_MODULES = [
+    ".base_classes",
+    ".config",
+    ".dadict",
+    ".data",
+    ".error",
+    ".themes",
+    ".interfaces",
+    ".plist",
+    ".fields",
+    ".packet",
+    ".asn1fields",
+    ".asn1packet",
+    ".utils",
+    ".volatile",
+    ".as_resolvers",
+    ".autorun",
+    ".main",
+    ".consts",
+]
+# Keep this list aligned with safe imports from scapy.all for degraded mode.
+# Expand it when new modules are added to scapy.all, provided they do not
+# require ctypes during import.
+
+
+def _scapy_degraded_builtins() -> Dict[str, Any]:
+    builtins = {}
+    for modname in _DEGRADED_BUILTIN_MODULES:
+        builtins.update(_load_module_builtins(modname))
+    return builtins
+
+
 def _scapy_builtins():
     # type: () -> Dict[str, Any]
     """Load Scapy and return all builtins"""
-    return {
-        k: v
-        for k, v in importlib.import_module(".all", "scapy").__dict__.copy().items()
-        if _validate_local(k)
-    }
+    if not _ctypes_available():
+        log_loading.warning(
+            "ctypes is unavailable; starting Scapy in degraded mode."
+        )
+        return _scapy_degraded_builtins()
+
+    return _load_module_builtins(".all")
 
 
 def _scapy_exts():
